@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getGmailClient, isGmailConfigured } from "@/lib/gmail/server";
+import { deleteGmailToken, getGmailClient, isGmailConfigured } from "@/lib/gmail/server";
 import { gmailFailure } from "@/lib/gmail/errors";
 import {
   classifyImportantMail,
@@ -116,14 +116,13 @@ export async function DELETE(request: NextRequest) {
       { error: "ログインが必要です" },
       { status: 401, headers },
     );
-  const { error } = await supabase
-    .from("gmail_connections")
-    .delete()
-    .eq("user_id", user.id);
-  if (error)
+  try {
+    await deleteGmailToken(user.id);
+  } catch {
     return NextResponse.json(
       { error: "連携を解除できませんでした" },
       { status: 500, headers },
     );
+  }
   return NextResponse.json({ status: "disconnected" }, { headers });
 }

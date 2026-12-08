@@ -1,5 +1,5 @@
 import { google } from "googleapis";
-import { createClient } from "@/lib/supabase/server";
+import { createOAuthStore, isOAuthStoreConfigured } from "@/lib/supabase/oauth-store";
 import { decryptToken, encryptToken } from "./token-crypto";
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
@@ -9,7 +9,8 @@ export function isGmailConfigured(): boolean {
     process.env.GOOGLE_CLIENT_ID &&
     process.env.GOOGLE_CLIENT_SECRET &&
     process.env.GMAIL_REDIRECT_URI &&
-    process.env.GMAIL_TOKEN_ENCRYPTION_KEY,
+    process.env.GMAIL_TOKEN_ENCRYPTION_KEY &&
+    isOAuthStoreConfigured(),
   );
 }
 
@@ -23,7 +24,7 @@ export function gmailOAuthClient() {
 }
 
 export async function saveGmailToken(userId: string, refreshToken: string) {
-  const supabase = await createClient();
+  const supabase = createOAuthStore();
   const { error } = await supabase
     .from("gmail_connections")
     .upsert({
@@ -35,7 +36,7 @@ export async function saveGmailToken(userId: string, refreshToken: string) {
 }
 
 export async function getGmailClient(userId: string) {
-  const supabase = await createClient();
+  const supabase = createOAuthStore();
   const { data, error } = await supabase
     .from("gmail_connections")
     .select("encrypted_token")
@@ -52,4 +53,12 @@ export async function getGmailClient(userId: string) {
     throw new Error("GMAIL_TOKEN_DECRYPTION_FAILED");
   }
   return google.gmail({ version: "v1", auth });
+}
+
+export async function deleteGmailToken(userId: string) {
+  const { error } = await createOAuthStore()
+    .from("gmail_connections")
+    .delete()
+    .eq("user_id", userId);
+  if (error) throw error;
 }

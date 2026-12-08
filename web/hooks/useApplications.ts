@@ -20,20 +20,23 @@ export function useApplications() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const data = await fetchApplications();
-      setApplications(data);
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error("不明なエラー"));
-    } finally {
-      setIsLoading(false);
-    }
+  const load = useCallback(() => {
+    return Promise.resolve()
+      .then(fetchApplications)
+      .then(setApplications)
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err : new Error("不明なエラー"));
+      })
+      .finally(() => setIsLoading(false));
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
+  }, [load]);
+
+  const loadWithSpinner = useCallback(async () => {
+    setIsLoading(true);
+    await load();
   }, [load]);
 
   const updateStatus = useCallback(
@@ -45,10 +48,10 @@ export function useApplications() {
         await updateApplicationStatus(id, status);
       } catch (err) {
         setError(err instanceof Error ? err : new Error("更新に失敗しました"));
-        await load();
+        await loadWithSpinner();
       }
     },
-    [load],
+    [loadWithSpinner],
   );
 
   const createApp = useCallback(async (data: ApplicationInsert) => {
@@ -71,10 +74,10 @@ export function useApplications() {
         await deleteApplication(id);
       } catch (err) {
         setError(err instanceof Error ? err : new Error("削除に失敗しました"));
-        await load();
+        await loadWithSpinner();
       }
     },
-    [load],
+    [loadWithSpinner],
   );
 
   return {
@@ -87,7 +90,7 @@ export function useApplications() {
     deleteApp,
     reload: async () => {
       setError(null);
-      await load();
+      await loadWithSpinner();
     },
   };
 }

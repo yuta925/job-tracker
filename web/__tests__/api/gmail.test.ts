@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   configured: vi.fn(),
   getToken: vi.fn(),
   save: vi.fn(),
+  deleteToken: vi.fn(),
   list: vi.fn(),
   get: vi.fn(),
   profile: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("@/lib/gmail/server", () => ({
   getGmailClient: mocks.getGmailClient,
   gmailOAuthClient: () => ({ getToken: mocks.getToken }),
   saveGmailToken: mocks.save,
+  deleteGmailToken: mocks.deleteToken,
 }));
 import { GET, DELETE } from "@/app/api/gmail/important/route";
 import { GET as callback } from "@/app/api/gmail/callback/route";
@@ -101,7 +103,17 @@ describe("Gmail APIの認証と取得", () => {
       }),
     );
     expect(response.status).toBe(403);
-    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.deleteToken).not.toHaveBeenCalled();
+  });
+  it("ログイン中の本人のGmail連携だけを解除する", async () => {
+    const response = await DELETE(
+      new NextRequest("https://example.com/api/gmail/important", {
+        method: "DELETE",
+        headers: { origin: "https://example.com" },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(mocks.deleteToken).toHaveBeenCalledWith("owner");
   });
   it("Gmail APIの未有効化は再連携と区別し、機密情報を返さない", async () => {
     mocks.list.mockRejectedValue({

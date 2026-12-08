@@ -14,20 +14,23 @@ export function useJobSites() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const data = await fetchJobSites();
-      setJobSites(data);
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error("不明なエラー"));
-    } finally {
-      setIsLoading(false);
-    }
+  const load = useCallback(() => {
+    return Promise.resolve()
+      .then(fetchJobSites)
+      .then(setJobSites)
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err : new Error("不明なエラー"));
+      })
+      .finally(() => setIsLoading(false));
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
+  }, [load]);
+
+  const reload = useCallback(async () => {
+    setIsLoading(true);
+    await load();
   }, [load]);
 
   const createItem = useCallback(async (data: JobSiteInsert) => {
@@ -61,10 +64,10 @@ export function useJobSites() {
         await deleteJobSite(id);
       } catch (err) {
         setError(err instanceof Error ? err : new Error("削除に失敗しました"));
-        await load();
+        await reload();
       }
     },
-    [load]
+    [reload]
   );
 
   return {
@@ -74,6 +77,6 @@ export function useJobSites() {
     createItem,
     updateItem,
     deleteItem,
-    reload: load,
+    reload,
   };
 }

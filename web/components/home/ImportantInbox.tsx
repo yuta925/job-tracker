@@ -1,56 +1,64 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { GmailInbox } from "@/types/gmail";
+
+const notices = new Map([
+  ["connected", "Gmailと連携しました。"],
+  ["cancelled", "Gmailの連携をキャンセルしました。"],
+  ["oauth_failed", "Gmailと連携できませんでした。もう一度お試しください。"],
+  ["not_configured", "Gmail連携は準備中です。"],
+]);
 
 export function ImportantInbox() {
   const [inbox, setInbox] = useState<GmailInbox | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reconnect, setReconnect] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const status = useSearchParams()?.get("gmail");
+  const notice = status ? notices.get(status) : undefined;
   const requestNumber = useRef(0);
-  const reload = useCallback(async (disconnect = false) => {
+  const load = useCallback((disconnect = false) => {
     const request = ++requestNumber.current;
-    setLoading(true);
-    setError(null);
-    setReconnect(false);
-    try {
-      const response = await fetch("/api/gmail/important", {
+    return Promise.resolve()
+      .then(() => fetch("/api/gmail/important", {
         method: disconnect ? "DELETE" : "GET",
         cache: "no-store",
-      });
-      if (!response.ok) {
-        const failure: { error?: string; reconnect?: boolean } = await response.json();
-        if (request === requestNumber.current) {
-          setError(failure.error || "Gmailを取得できませんでした。更新して再度お試しください。");
-          setReconnect(failure.reconnect === true);
+      }))
+      .then(async (response) => {
+        if (!response.ok) {
+          const failure: { error?: string; reconnect?: boolean } = await response.json();
+          if (request === requestNumber.current) {
+            setError(failure.error || "Gmailを取得できませんでした。更新して再度お試しください。");
+            setReconnect(failure.reconnect === true);
+          }
+          return;
         }
-        return;
-      }
-      const result: GmailInbox = await response.json();
-      if (request === requestNumber.current) setInbox(result);
-    } catch (err) {
-      if (request === requestNumber.current)
-        setError(err instanceof Error ? err.message : "取得に失敗しました");
-    } finally {
-      if (request === requestNumber.current) setLoading(false);
-    }
+        const result: GmailInbox = await response.json();
+        if (request === requestNumber.current) setInbox(result);
+      })
+      .catch((err: unknown) => {
+        if (request === requestNumber.current)
+          setError(err instanceof Error ? err.message : "取得に失敗しました");
+      })
+      .finally(() => {
+        if (request === requestNumber.current) setLoading(false);
+      });
   }, []);
   useEffect(() => {
-    const status = new URLSearchParams(window.location.search).get("gmail");
-    const notices: Record<string, string> = {
-      connected: "Gmailと連携しました。",
-      cancelled: "Gmailの連携をキャンセルしました。",
-      oauth_failed: "Gmailと連携できませんでした。もう一度お試しください。",
-      not_configured: "Gmail連携は準備中です。",
-    };
-    if (status && notices[status]) setNotice(notices[status]);
-    void reload();
+    void load();
     return () => {
       requestNumber.current += 1;
     };
-  }, [reload]);
+  }, [load]);
+
+  function reload(disconnect = false) {
+    setLoading(true);
+    setError(null);
+    setReconnect(false);
+    void load(disconnect);
+  }
 
   return (
     <section className="home-panel home-inbox" aria-labelledby="inbox-heading">
@@ -64,7 +72,7 @@ export function ImportantInbox() {
         <button
           className="md-btn md-btn-text"
           disabled={loading}
-          onClick={() => void reload()}
+          onClick={() => reload()}
         >
           {loading ? "確認中..." : "更新 ↻"}
         </button>
@@ -178,7 +186,7 @@ export function ImportantInbox() {
               disabled={loading}
               onClick={() => {
                 if (window.confirm("Gmailとの連携を解除しますか？"))
-                  void reload(true);
+                  reload(true);
               }}
             >
               連携を解除

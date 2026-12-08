@@ -3,7 +3,7 @@
 import { google } from "googleapis";
 import { createClient } from "@/lib/supabase/server";
 import { fetchGoogleCalendarToken } from "./queries";
-import { getAuthenticatedClient } from "./client";
+import { getAuthenticatedClient, isGoogleCalendarConfigured } from "./client";
 import {
   scheduleEventToCalendarEvent,
   applicationToCalendarEvent,
@@ -19,7 +19,9 @@ async function insertCalendarEvent(
   userId: string,
   request: GoogleCalendarEventRequest,
 ): Promise<AddToCalendarResult> {
-  const token = await fetchGoogleCalendarToken();
+  if (!isGoogleCalendarConfigured())
+    return { success: false, error: "google_not_connected" };
+  const token = await fetchGoogleCalendarToken(userId);
   if (!token) return { success: false, error: "google_not_connected" };
   const auth = await getAuthenticatedClient(token, userId);
   const { data } = await google
