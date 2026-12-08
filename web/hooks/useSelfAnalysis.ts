@@ -18,20 +18,23 @@ export function useSelfAnalysis() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const data = await fetchSelfAnalysisItems();
-      setItems(data);
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error("不明なエラー"));
-    } finally {
-      setIsLoading(false);
-    }
+  const load = useCallback(() => {
+    return Promise.resolve()
+      .then(fetchSelfAnalysisItems)
+      .then(setItems)
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err : new Error("不明なエラー"));
+      })
+      .finally(() => setIsLoading(false));
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
+  }, [load]);
+
+  const reload = useCallback(async () => {
+    setIsLoading(true);
+    await load();
   }, [load]);
 
   const createItem = useCallback(async (data: SelfAnalysisItemInsert) => {
@@ -54,10 +57,10 @@ export function useSelfAnalysis() {
         await deleteSelfAnalysisItem(id);
       } catch (err) {
         setError(err instanceof Error ? err : new Error("削除に失敗しました"));
-        await load();
+        await reload();
       }
     },
-    [load]
+    [reload]
   );
 
   return {
@@ -67,6 +70,6 @@ export function useSelfAnalysis() {
     createItem,
     updateItem,
     deleteItem,
-    reload: load,
+    reload,
   };
 }

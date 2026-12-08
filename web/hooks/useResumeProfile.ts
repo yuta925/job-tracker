@@ -9,20 +9,18 @@ export function useResumeProfile() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const data = await fetchResumeProfile();
-      setProfile(data);
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error("不明なエラー"));
-    } finally {
-      setIsLoading(false);
-    }
+  const load = useCallback(() => {
+    return Promise.resolve()
+      .then(fetchResumeProfile)
+      .then(setProfile)
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err : new Error("不明なエラー"));
+      })
+      .finally(() => setIsLoading(false));
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const saveProfile = useCallback(async (data: ResumeProfileUpsert) => {
