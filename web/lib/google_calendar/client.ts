@@ -1,8 +1,21 @@
 import { google } from "googleapis";
-import { updateAccessToken } from "./queries";
-import type { GoogleCalendarToken } from "@/types";
+import { isOAuthStoreConfigured } from "@/lib/supabase/oauth-store";
+import { updateAccessToken, type fetchGoogleCalendarToken } from "./queries";
 
 type GoogleOAuth2Client = InstanceType<typeof google.auth.OAuth2>;
+type GoogleCalendarToken = NonNullable<Awaited<ReturnType<typeof fetchGoogleCalendarToken>>>;
+
+export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+
+export function isGoogleCalendarConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID &&
+      process.env.GOOGLE_CLIENT_SECRET &&
+      process.env.GOOGLE_REDIRECT_URI &&
+      process.env.GOOGLE_CALENDAR_TOKEN_ENCRYPTION_KEY &&
+      isOAuthStoreConfigured(),
+  );
+}
 
 function createOAuth2Client(): GoogleOAuth2Client {
   return new google.auth.OAuth2(
@@ -33,7 +46,9 @@ export async function getAuthenticatedClient(
     if (!newAccessToken || !newExpiryDate) {
       throw new Error("トークンのリフレッシュに失敗しました");
     }
-    await updateAccessToken(userId, newAccessToken, newExpiryDate);
+    await updateAccessToken(
+      userId, token.encrypted_refresh_token, newAccessToken, newExpiryDate,
+    );
     oauth2Client.setCredentials(credentials);
   } else {
     oauth2Client.setCredentials({
@@ -42,12 +57,6 @@ export async function getAuthenticatedClient(
       expiry_date: token.expiry_date,
     });
   }
-
-  oauth2Client.on("tokens", async (credentials) => {
-    if (credentials.access_token && credentials.expiry_date) {
-      await updateAccessToken(userId, credentials.access_token, credentials.expiry_date);
-    }
-  });
 
   return oauth2Client;
 }

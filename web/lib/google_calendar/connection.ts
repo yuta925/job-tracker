@@ -2,14 +2,17 @@
 
 import { createClient } from "@/lib/supabase/server";
 import {
-  fetchGoogleCalendarToken,
+  hasGoogleCalendarToken,
   deleteGoogleCalendarToken,
 } from "./queries";
+import { isGoogleCalendarConfigured } from "./client";
 import type { GoogleCalendarConnectionStatus } from "@/types";
 
 export async function fetchGoogleCalendarStatus(): Promise<GoogleCalendarConnectionStatus> {
-  const token = await fetchGoogleCalendarToken();
-  return { connected: token !== null };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || !isGoogleCalendarConfigured()) return { connected: false };
+  return { connected: await hasGoogleCalendarToken(user.id) };
 }
 
 export async function disconnectGoogleCalendar(): Promise<void> {

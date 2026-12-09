@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/ui/Header";
 import { ProfilePageClient } from "@/components/profile/ProfilePageClient";
-import { fetchGoogleCalendarToken } from "@/lib/google_calendar/queries";
+import { hasGoogleCalendarToken } from "@/lib/google_calendar/queries";
+import { isGoogleCalendarConfigured } from "@/lib/google_calendar/client";
 
 export default async function ProfilePage() {
   const supabase = await createClient();
@@ -14,7 +15,8 @@ export default async function ProfilePage() {
     redirect("/login");
   }
 
-  const token = await fetchGoogleCalendarToken();
+  const isGoogleConnected = isGoogleCalendarConfigured() &&
+    await hasGoogleCalendarToken(user.id);
 
   return (
     <div
@@ -23,7 +25,7 @@ export default async function ProfilePage() {
     >
       <Header userEmail={user.email ?? ""} />
       <main className="flex-1 overflow-auto">
-        <ProfilePageClient isGoogleConnected={token !== null} />
+        <ProfilePageClient isGoogleConnected={isGoogleConnected} />
       </main>
     </div>
   );
